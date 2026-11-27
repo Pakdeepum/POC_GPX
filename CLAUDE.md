@@ -42,7 +42,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 - **Connectors:** magnets, no pins. One Ø5 × 5 mm disc magnet on each side: 3 holes in the terrain underside and 3 in the base pocket floor, at the same places. Each hole is the magnet + 0.2 mm: Ø5.2 mm, 5.2 mm deep.
   - Hole layout (shared by terrain and base): rays at 90°, 210° and 330° from the outline's vertex centroid; each hole sits at 65 % of the way to the outline.
   - Glue the terrain magnets all the same way up and the base magnets the opposite way, so they attract.
-- **Terrain thickness:** at least 7.2 mm under the lowest point: a 5.2 mm hole, a 1 mm roof over it, and the 1 mm deepest cut from the top (color caps, road inlays). Projects stored with 5.5 mm read as 7.2.
+- **Terrain thickness:** at least 7.4 mm under the lowest point: a 5.2 mm hole, a 1 mm roof over it, and the deepest cut from the top: a 1 mm water cap recessed 0.2 mm. Projects stored with a smaller value read as 7.4.
 - **Colors are filaments:** no free RGB. Every color slot picks a filament from a catalog of market filaments (Bambu Lab PLA Basic and PETG HF for now).
   - Slots: the 6 terrain types, route, buildings, roads, base.
   - One material per project (`pla` or `petg`), because PLA and PETG bond poorly. A material change moves every slot to the same color name in the new material, else the nearest color.
@@ -57,13 +57,16 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Cells without WorldCover data (open sea, missing tile) are water at or below sea level, else terrain.
   - Tie-break priority: water > snow > urban > forest > green > terrain.
 - **Terrain color parts:** each terrain filament other than the `terrain` one is a cap: the top 1 mm of the terrain, cut along the region outline. Hard boundaries, no gradients.
-  - The class grid is fetched only when some terrain type has its own filament.
+  - Water is always its own region, whatever its filament, so the class grid is fetched for every model. With the terrain filament it merges into the terrain part and shows as a groove.
   - Patches under 2 mm² and strips under 0.8 mm wide take the color around them.
-  - A water patch whose height (10th to 90th percentile) spans at most 10 m prints flat at its 10th percentile, so lakes print flat. Only when water has its own filament.
+  - A water patch whose height (10th to 90th percentile) spans at most 10 m prints flat at its 10th percentile, so lakes print flat.
+- **Surface levels:** water sits 0.2 mm and roads 0.1 mm below the terrain surface (water < roads < terrain), so the print reads as layered. Other color caps are flush. Every cap stays 1 mm thick below its level.
+  - Recessed strips under about 0.64 mm next to the route go back to terrain, and terrain strips under 0.8 mm between water, roads, the route and the frame edge are filled, so no step leaves a thin fin.
   - Color regions show in the 3D preview only, not on the map.
-- **Route:** raised ribbon, 0.8 mm high above the surface. Route height comes from elevation data, not GPX elevation.
+- **Route:** raised ribbon, 0.6 mm high above the terrain surface (also over recessed water and roads). Route height comes from elevation data, not GPX elevation.
   - Width is a per-project setting: 0.4–2.0 mm in 0.1 mm steps. 0.4 mm is one standard nozzle line, the thinnest printable width. New projects start at 0.8 mm; older projects keep 1.2 mm until edited. The height is not a setting.
   - The ribbon is a separate part that sits 0.6 mm into the terrain. The terrain part has a matching groove, so the parts do not overlap.
+  - The height is a constant (`routeGeometry.heightMm`); older projects' stored 0.8 mm is ignored.
   - At the frame edge the ribbon is cut flush with the outline. Pieces narrower than min(0.8 mm, 0.8 × width), measured before the flush trim, are removed, so with 0 % padding a route that runs along the edge can lose those pieces.
   - Gaps under 0.8 mm (two nozzle lines) between route passes are filled with route, so no unprintable terrain strip is left between them.
   - If nothing printable is left, the model has no route part and the UI shows a notice.
@@ -73,16 +76,16 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Height: OSM `height`, else `building:levels` × 3 m, else 6 m. The same vertical exaggeration as the terrain, clamped to 20 mm above the ground, and at least 0.4 mm above the highest ground under the footprint. Flat roofs; the bottom sits 0.6 mm below the lowest ground under the footprint.
   - Footprints narrower than 0.8 mm or smaller than 1 mm² at print scale are dropped (smaller holes are filled). At most 5000 buildings / 60k vertices, largest first. `building=roof` (open canopies) is left out. Touching row houses are not merged.
   - Areas wider than 40 km get no buildings (the UI shows a notice). At that scale only very large buildings would remain.
-  - The route wins: buildings are cleared from the route footprint. Priority is route > buildings > roads > terrain color parts > terrain.
+  - The route, roads and water win: buildings are cleared from their footprints. Priority is route > roads > water > buildings > other terrain color parts > terrain.
   - If Overpass fails during generation, generation fails with `BUILDINGS_UNAVAILABLE` (502).
-- **Roads:** OSM major roads from Overpass, printed as a flush color inlay (the top 1 mm of the terrain, like a terrain color part). Not drawn on the map.
+- **Roads:** OSM major roads from Overpass, printed as a color inlay 1 mm thick, recessed 0.1 mm (see surface levels). Not drawn on the map.
   - On/off is a per-project setting, off by default (older projects read as off). While on, the road filament counts toward the color limit.
   - Classes: `motorway`, `trunk`, `primary`, `secondary`, `tertiary`; `_link` roads are left out. Areas wider than 40 km keep only motorway, trunk and primary.
   - Width at print scale: motorway and trunk 1.2 mm, primary 1.0 mm, secondary and tertiary 0.8 mm. Gaps under 0.8 mm are filled, so a dual carriageway prints as one road.
   - Pieces shorter than 2 mm inside the outline are dropped. At most 100k vertices, most important class first, then the longest.
   - With buildings on, one Overpass request fetches buildings and roads together. Otherwise a roads-only request is made.
   - If Overpass fails during generation, generation fails with `ROADS_UNAVAILABLE` (502).
-- **Part gap:** parts never touch exactly. Each part gives up its neighbor's volume grown by 0.001 mm, because export rounding (3MF 4 decimals, STL float32) would make touching faces overlap. The gap is far below print resolution.
+- **Part gap:** parts never touch exactly. Each part gives up its neighbor's volume grown by 0.001 mm, because export rounding (3MF 4 decimals, STL float32) would make touching faces overlap. Cap floors sit 0.02 mm above their pocket floors, so the gap holds on slopes up to 19:1. The gaps are far below print resolution.
 - **Area:** auto-fit to the route bounding box, plus a user padding %.
   - Padding is 0–100 %, default 10.
   - `area.sizeMeters` is the east-west ground width of the outline, which maps to `sizeMm`.
@@ -107,7 +110,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - The base is a second object in the 3MF, its own build item with no color, placed 10 mm beside the terrain piece. In the ZIP it is `…-base.stl`. At 150 and 200 mm the two do not fit one 256 mm plate together; the slicer arranges them or they go on two plates.
   - The UI offers only the 3MF and the ZIP. The per-part STLs are stored for the preview.
   - The "outdated" check (config hash) counts the material, the filament of every printed slot (id, hex and name), and the buildings and roads toggles. The building and road filaments count only while those are on. The base filament and the color limit do not count.
-  - The 3MF description and an `ATTRIBUTION.txt` in the ZIP name the data sources: ESA WorldCover only when there is a terrain color part, OSM ODbL only when there is a buildings or roads part.
+  - The 3MF description and an `ATTRIBUTION.txt` in the ZIP name the data sources: ESA WorldCover always (every model reads it), OSM ODbL only when there is a buildings or roads part.
 - **Generation:** synchronous request (up to about 60 s). No auth for the POC.
 
 ## Data sources (free, no API keys)
