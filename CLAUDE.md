@@ -1,6 +1,6 @@
 # MyTrophy
 
-Web app that turns a `.gpx` route into a 3D-printable terrain piece, used like a trophy. The system generates only the terrain piece. The base is a separate, pre-made part, and the terrain piece plugs into it.
+Web app that turns a `.gpx` route into a 3D-printable terrain piece, used like a trophy. The system generates the terrain piece and, as a separate uncolored part, the base tray it sits in. The two are held together by magnets.
 
 ## Repositories
 
@@ -22,7 +22,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 3. Frame shape is selectable: pentagon, square, hexagon, circle, ellipse.
 4. Each terrain type has a configurable color. Route color and base color are configured separately.
 5. A print has at most 4 or 7 colors (a per-project setting). Terrain types, route, buildings and roads all count. The base color does not.
-6. Generate only the terrain piece, with sockets to assemble onto the pre-made base.
+6. Generate the terrain piece, with magnet holes to assemble onto the base. The base is generated as a separate part.
 7. Frontend: Next.js. Backend: NestJS microservices.
 8. Database: JSON files in a `db` folder for now. PostgreSQL later.
 9. Build screens so the core functions work end to end first. UI polish comes later.
@@ -30,11 +30,19 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 
 ## Product decisions
 
-- **Base:** one pre-made base per frame shape. Terrain sizes are fixed per base variant.
+- **Base:** a tray with a rim, one per frame shape and size (15 in all). The terrain piece sits down in its pocket, and the rim acts as the frame.
+  - Pocket: the cut outline grown by 0.3 mm per side, 4 mm deep, with a 0.6 mm × 45° lead-in at the top. The terrain edge stands at least 3.2 mm above the rim.
+  - Rim width: 6 / 8 / 10 mm at 100 / 150 / 200 mm (wide enough for user text on the rim in a later phase).
+  - Floor 6.4 mm, total height 10.4 mm.
+  - "My Trophy" is engraved 1 mm deep in the pocket floor (hidden under the terrain piece). Cap height 6 % of the size; hand-made single-stroke letters, no font package.
+  - No color. Every model's 3MF and ZIP carry the base for its shape and size. `npm run build:bases` also writes all 15 as standalone STLs to `MyTrophyService/storage/bases/` (not committed; the same bytes as a model's `base.stl`).
 - **Sizes:** user picks 100, 150 or 200 mm (widest dimension). 50 mm was dropped: too small for the terrain detail. 200 mm uses 0.67 mm grid cells (the 300 cells per side cap).
 - **Frame:** cut outline only, no raised rim. The base acts as the frame.
 - **Shape defaults:** pentagon point-up, hexagon flat-top, ellipse 4:3.
-- **Connectors:** 3 sockets, Ø5 mm × 4 mm deep, in the underside of the terrain piece, for separate pins or magnets. 0.2 mm clearance. The base is adapted to match.
+- **Connectors:** magnets, no pins. One Ø5 × 5 mm disc magnet on each side: 3 holes in the terrain underside and 3 in the base pocket floor, at the same places. Each hole is the magnet + 0.2 mm: Ø5.2 mm, 5.2 mm deep.
+  - Hole layout (shared by terrain and base): rays at 90°, 210° and 330° from the outline's vertex centroid; each hole sits at 65 % of the way to the outline.
+  - Glue the terrain magnets all the same way up and the base magnets the opposite way, so they attract.
+- **Terrain thickness:** at least 7.2 mm under the lowest point: a 5.2 mm hole, a 1 mm roof over it, and the 1 mm deepest cut from the top (color caps, road inlays). Projects stored with 5.5 mm read as 7.2.
 - **Colors are filaments:** no free RGB. Every color slot picks a filament from a catalog of market filaments (Bambu Lab PLA Basic and PETG HF for now).
   - Slots: the 6 terrain types, route, buildings, roads, base.
   - One material per project (`pla` or `petg`), because PLA and PETG bond poorly. A material change moves every slot to the same color name in the new material, else the nearest color.
@@ -87,9 +95,10 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 - **Settings changes:** older models are kept. The UI shows an "outdated" hint until the user generates again.
 - **GPX parsing:** all tracks and segments are joined into one route line. Upload limit is 20 MB.
 - **Vertical exaggeration:** auto mode fits relief to about 20 mm, capped at 10×, so flat areas do not amplify data noise. The user can override it manually.
-- **3D preview:** each part uses the color stored with the model (its filament's hex), and the piece sits on a simple plinth in the base color. The plinth is for the preview only.
-- **Output:** 3MF with one part per filament, plus a ZIP of binary STL files (one per filament).
+- **3D preview:** each part uses the color stored with the model (its filament's hex), and the piece sits in the real base tray in the base color. Models from before P6 sit on a preview-only plinth.
+- **Output:** 3MF with one part per filament, plus a ZIP of binary STL files (one per filament). Both also carry the base, kept separate so it can be printed on its own.
   - The 3MF holds one parent object made of the parts, so a slicer loads one object with aligned parts. Each part has a display color and a name with the full filament label, so the user knows which spool to load.
+  - The base is a second object in the 3MF, its own build item with no color, placed 10 mm beside the terrain piece. In the ZIP it is `…-base.stl`. At 150 and 200 mm the two do not fit one 256 mm plate together; the slicer arranges them or they go on two plates.
   - The UI offers only the 3MF and the ZIP. The per-part STLs are stored for the preview.
   - The "outdated" check (config hash) counts the material, the filament of every printed slot (id, hex and name), and the buildings and roads toggles. The building and road filaments count only while those are on. The base filament and the color limit do not count.
   - The 3MF description and an `ATTRIBUTION.txt` in the ZIP name the data sources: ESA WorldCover only when there is a terrain color part, OSM ODbL only when there is a buildings or roads part.
@@ -156,5 +165,5 @@ Use built-in `fetch` (no axios) and `crypto.randomUUID()` (no uuid).
 | P4 (done) | Route part, 3MF and STL ZIP | Opens in a slicer as one object with aligned parts. |
 | P4.5 (done) | OSM buildings on the map and as their own part | Map buildings match the model. `check:3mf` shows disjoint parts (0 overlap). |
 | P5 (done) | Filament catalog colors, terrain colors from WorldCover, optional OSM major roads | A lake becomes its own part. A color over the limit (4 or 7) is rejected. `check:3mf` shows disjoint parts (0 overlap). |
-| P6 | Connector sockets | Sockets match the standard spec. Test print fits the base. |
+| P6 | Magnet holes and base tray | One hole layout for terrain and base. The 3MF has the base as its own object, the ZIP a base STL. 15 standalone base files. Test print fits the base. |
 | — | Wordings (th/en) | Wired in during P1 and used by every screen after that. |
