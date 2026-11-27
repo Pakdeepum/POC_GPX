@@ -95,6 +95,12 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 - **Settings changes:** older models are kept. The UI shows an "outdated" hint until the user generates again.
 - **GPX parsing:** all tracks and segments are joined into one route line. Upload limit is 20 MB.
 - **Vertical exaggeration:** auto mode fits relief to about 20 mm, capped at 10×, so flat areas do not amplify data noise. The user can override it manually.
+  - Auto mode also keeps 3 m of data noise at or below 0.8 mm on the print (never below 1×). This binds only in small flat areas, for example 4.3× instead of 10× for the Chiang Mai moat (1.6 km at 100 mm). Manual mode has no such cap.
+- **Terrain smoothing:** the elevation data has about 30 m of detail and a few meters of noise, so small areas printed waves. Heights are smoothed as if averaged over 60 m of ground (Gaussian).
+  - The grid cell already covers part of that, so the added sigma is √(60² − cell²). Grids with cells of 60 m or more (areas wider than about 15 km at 100 mm or 22 km at 150 mm) are not changed.
+  - Always on, in auto and manual mode. No project setting.
+  - The goal is fewer waves, not a flat plate: gentle real relief stays.
+  - Sea nodes (height 0) stay at 0, and the coast is not pulled down toward the sea.
 - **3D preview:** each part uses the color stored with the model (its filament's hex), and the piece sits in the real base tray in the base color. Models from before P6 sit on a preview-only plinth.
 - **Output:** 3MF with one part per filament, plus a ZIP of binary STL files (one per filament). Both also carry the base, kept separate so it can be printed on its own.
   - The 3MF holds one parent object made of the parts, so a slicer loads one object with aligned parts. Each part has a display color and a name with the full filament label, so the user knows which spool to load.
