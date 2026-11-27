@@ -85,8 +85,16 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Density guard: when the minor pieces (length × 0.8 mm) would cover more than 25 % of the outline, all of them are dropped and the major roads stay. The model shows a notice.
   - Width at print scale: motorway and trunk 1.2 mm, primary 1.0 mm, all other classes 0.8 mm. Gaps under 0.8 mm are filled, so a dual carriageway prints as one road.
   - Pieces shorter than 2 mm inside the outline are dropped. At most 100k vertices, most important class first, then the longest.
+  - Roads in a tunnel or culvert (`tunnel=yes|culvert`) are left out.
+  - Bridges (OSM `bridge`, any value but `no`) are not recessed: they print flush with the terrain, in the road color, lengthened 0.5 mm at each end so the deck spans the water edge. A river under a bridge shows as water on both sides of a flush deck.
   - With buildings on, one Overpass request fetches buildings and roads together. Otherwise a roads-only request is made.
   - If Overpass fails during generation, generation fails with `ROADS_UNAVAILABLE` (502).
+- **Rivers and canals:** OSM `waterway=river` and `waterway=canal` lines (no streams, ditches or drains, nothing in a tunnel or culvert), printed as part of the water region in every model, whatever the toggles. Not drawn on the map.
+  - Width at print scale: river 1.0 mm, canal 0.8 mm. Rivers up to 400 m of ground per mm (40 / 60 / 80 km at 100 / 150 / 200 mm), canals up to 100 m/mm (10 / 15 / 20 km). Wider areas get none.
+  - They join the WorldCover water: recessed 0.2 mm, the water filament. When water uses the terrain filament, they print as a groove in the terrain part. They are not flattened like lakes.
+  - Pieces shorter than 2 mm inside the outline are dropped. At most 50k vertices, rivers first.
+  - They come from the Overpass request the buildings or roads already make; with both off, a waterways-only request is made. One request per generation at most.
+  - If Overpass fails during generation, generation fails with `WATERWAYS_UNAVAILABLE` (502). A stale cached answer is still used.
 - **Part gap:** parts never touch exactly. Each part gives up its neighbor's volume grown by 0.001 mm, because export rounding (3MF 4 decimals, STL float32) would make touching faces overlap. Cap floors sit 0.02 mm above their pocket floors, so the gap holds on slopes up to 19:1. The gaps are far below print resolution.
 - **Area:** auto-fit to the route bounding box, plus a user padding %.
   - Padding is 0–100 %, default 10.
@@ -112,7 +120,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - The base is a second object in the 3MF, its own build item with no color, placed 10 mm beside the terrain piece. In the ZIP it is `…-base.stl`. At 150 and 200 mm the two do not fit one 256 mm plate together; the slicer arranges them or they go on two plates.
   - The UI offers only the 3MF and the ZIP. The per-part STLs are stored for the preview.
   - The "outdated" check (config hash) counts the material, the filament of every printed slot (id, hex and name), and the buildings and roads toggles. The building and road filaments count only while those are on. The base filament and the color limit do not count.
-  - The 3MF description and an `ATTRIBUTION.txt` in the ZIP name the data sources: ESA WorldCover always (every model reads it), OSM ODbL only when there is a buildings or roads part.
+  - The 3MF description and an `ATTRIBUTION.txt` in the ZIP name the data sources: ESA WorldCover always (every model reads it), OSM ODbL only when the model prints OSM data (a buildings or roads part, or any river or canal).
 - **Generation:** synchronous request (up to about 60 s). No auth for the POC.
 
 ## Data sources (free, no API keys)
@@ -122,7 +130,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 | Map display | OpenFreeMap style via MapLibre GL | OSM attribution required |
 | Elevation | AWS Terrain Tiles (Terrarium PNG) | Decode `(R*256 + G + B/256) - 32768`. Oceans contain bathymetry, so clamp water. Attribution required. |
 | Land cover | ESA WorldCover 10 m v200 (COG on public S3) | CC-BY 4.0, attribution required. Read with HTTP range requests, cached per block. |
-| Buildings and roads | Overpass API (OpenStreetMap), `overpass-api.de` | ODbL, attribution required on the map and in the files. Public server: one request at a time, cache 30 days. It can queue a request for 30–45 s. |
+| Buildings, roads, rivers and canals | Overpass API (OpenStreetMap), `overpass-api.de` | ODbL, attribution required on the map and in the files. Public server: one request at a time, cache 30 days. It can queue a request for 30–45 s. |
 
 ## UI language
 
