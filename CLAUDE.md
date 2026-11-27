@@ -78,10 +78,12 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Areas wider than 40 km get no buildings (the UI shows a notice). At that scale only very large buildings would remain.
   - The route, roads and water win: buildings are cleared from their footprints. Priority is route > roads > water > buildings > other terrain color parts > terrain.
   - If Overpass fails during generation, generation fails with `BUILDINGS_UNAVAILABLE` (502).
-- **Roads:** OSM major roads from Overpass, printed as a color inlay 1 mm thick, recessed 0.1 mm (see surface levels). Not drawn on the map.
+- **Roads:** OSM roads from Overpass, printed as a color inlay 1 mm thick, recessed 0.1 mm (see surface levels). Not drawn on the map.
   - On/off is a per-project setting, off by default (older projects read as off). While on, the road filament counts toward the color limit.
-  - Classes: `motorway`, `trunk`, `primary`, `secondary`, `tertiary`; `_link` roads are left out. Areas wider than 40 km keep only motorway, trunk and primary.
-  - Width at print scale: motorway and trunk 1.2 mm, primary 1.0 mm, secondary and tertiary 0.8 mm. Gaps under 0.8 mm are filled, so a dual carriageway prints as one road.
+  - Major classes: `motorway`, `trunk`, `primary`, `secondary`, `tertiary`; `_link` roads are left out. Areas wider than 40 km keep only motorway, trunk and primary.
+  - Minor classes `unclassified` and `residential` print only on areas of 50 m of ground per mm or less (5 / 7.5 / 10 km at 100 / 150 / 200 mm). Wider areas would print as solid road color.
+  - Density guard: when the minor pieces (length × 0.8 mm) would cover more than 25 % of the outline, all of them are dropped and the major roads stay. The model shows a notice.
+  - Width at print scale: motorway and trunk 1.2 mm, primary 1.0 mm, all other classes 0.8 mm. Gaps under 0.8 mm are filled, so a dual carriageway prints as one road.
   - Pieces shorter than 2 mm inside the outline are dropped. At most 100k vertices, most important class first, then the longest.
   - With buildings on, one Overpass request fetches buildings and roads together. Otherwise a roads-only request is made.
   - If Overpass fails during generation, generation fails with `ROADS_UNAVAILABLE` (502).
