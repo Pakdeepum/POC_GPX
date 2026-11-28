@@ -76,7 +76,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Height: OSM `height`, else `building:levels` × 3 m, else 6 m. The same vertical exaggeration as the terrain, clamped to 20 mm above the ground, and at least 0.4 mm above the highest ground under the footprint. Flat roofs; the bottom sits 0.6 mm below the lowest ground under the footprint.
   - Footprints narrower than 0.8 mm or smaller than 1 mm² at print scale are dropped (smaller holes are filled). At most 5000 buildings / 60k vertices, largest first. `building=roof` (open canopies) is left out. Touching row houses are not merged.
   - Areas wider than 40 km get no buildings (the UI shows a notice). At that scale only very large buildings would remain.
-  - The route, roads and water win: buildings are cleared from their footprints. Priority is route > roads > water > buildings > other terrain color parts > terrain.
+  - The route, roads and water win: buildings are cleared from their footprints (and stop 0.02 mm short of the route ribbon, so no micron-thin terrain sheet is left between them). Priority is route > roads > water > buildings > other terrain color parts > terrain.
   - If Overpass fails during generation, generation fails with `BUILDINGS_UNAVAILABLE` (502).
 - **Roads:** OSM roads from Overpass, printed as a color inlay 1 mm thick, recessed 0.1 mm (see surface levels). Not drawn on the map.
   - On/off is a per-project setting, off by default (older projects read as off). While on, the road filament counts toward the color limit.
