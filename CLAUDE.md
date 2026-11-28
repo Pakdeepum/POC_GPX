@@ -73,6 +73,14 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 - **Buildings:** OSM buildings from the Overpass API, drawn on the map and printed as their own color part.
   - The map and the model use the same printable layer file, so the map shows exactly the buildings that print. While buildings are on, the map style's own buildings are hidden.
   - On/off is a per-project setting, off for new projects (older projects read as on). While on, the building filament counts toward the color limit.
+  - **Mode**, a per-project setting: `landmarks` for new projects, `cityBlocks` for older ones (read as such). The layer depends on it, so the map shows the mode that prints.
+    - City blocks: every printable building, as below (D6 will merge them into blocks).
+    - Landmarks: at most 50 of the most prominent buildings, each stretched across its short side to at least 2 mm (at most 3×; wider ones stay as they are), placed clear of the route (+0.4 mm), the roads (while on), OSM rivers and water areas, the frame edge and each other (0.8 mm).
+    - Score = (1 + Wikipedia language count from Wikidata) × (1 + tag bonus) × √(height × area) × utility factor: fame first, size second. Tag bonus (capped at +5): wikidata/wikipedia +3; historic, tourism (not hotels), place of worship, temple-type building, tower +2 each; mall, civic amenity or building, name +1 each. Sheds, warehouses and other utility buildings ×0.3.
+    - Fame of a named place (a temple's grounds, a museum site, a POI node with `wikidata`) goes to one building in it: the one that looks most like the place (its own tag bonus), then the largest. If that building cannot be placed, the next one in the place gets the fame.
+    - Placement, most prominent first (at most 150 tried): original center, then nudged (rings of ¼ to 1 × the short side, the direction away from the overlap first), then a smaller short side (1.6, 1.2, 0.82 mm, never below its own), then cut around what wins (pieces at least 0.8 mm wide and 1 mm²), else skipped.
+    - Heights follow the data rule below (no landmark minimum). A landmark with an uploaded model (planned D7) will follow the model.
+    - When Wikidata cannot be reached and nothing is cached, landmarks are ranked by their tags and the map shows a notice; generation goes on.
   - Height: OSM `height`, else `building:levels` × 3 m, else 6 m. The same vertical exaggeration as the terrain, clamped to 20 mm above the ground, and at least 0.4 mm above the highest ground under the footprint. Flat roofs; the bottom sits 0.6 mm below the lowest ground under the footprint.
   - Footprints narrower than 0.8 mm or smaller than 1 mm² at print scale are dropped (smaller holes are filled). At most 5000 buildings / 60k vertices, largest first. `building=roof` (open canopies) is left out. Touching row houses are not merged.
   - Areas wider than 40 km get no buildings (the UI shows a notice). At that scale only very large buildings would remain.
@@ -136,6 +144,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 | Elevation | AWS Terrain Tiles (Terrarium PNG) | Decode `(R*256 + G + B/256) - 32768`. Oceans contain bathymetry, so clamp water. Attribution required. |
 | Land cover | ESA WorldCover 10 m v200 (COG on public S3) | CC-BY 4.0, attribution required. Read with HTTP range requests, cached per block. |
 | Buildings, roads, waterways and water areas | Overpass API (OpenStreetMap), `overpass-api.de` | ODbL, attribution required on the map and in the files. Public server: one request at a time, cache 30 days. It can queue a request for 30–45 s. |
+| Landmark fame | Wikidata API (`wbgetentities`, sitelinks) | CC0, no attribution required. One request at a time (50 ids each), cache 30 days, generic User-Agent. |
 
 ## UI language
 
