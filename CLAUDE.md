@@ -124,6 +124,9 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - The "outdated" check (config hash) counts the material, the filament of every printed slot (id, hex and name), and the buildings and roads toggles. The building and road filaments count only while those are on. The base filament and the color limit do not count.
   - The 3MF description and an `ATTRIBUTION.txt` in the ZIP name the data sources: ESA WorldCover always (every model reads it), OSM ODbL only when the model prints OSM data (a buildings or roads part, or any OSM waterway or water area).
 - **Generation:** synchronous request (up to about 60 s). No auth for the POC.
+  - While it runs, the UI shows a checklist under the button: load map data, load buildings, load roads and rivers (only rivers while roads are off), build the file. Each row is waiting, running, done or failed. Rows of a feature that is off are hidden.
+  - The frontend polls `GET /api/projects/:id/models/progress` every second while the request is pending. The state lives in the gateway's memory, so only gateway-level steps show: all mesh work is in "build the file".
+  - When generation fails, the checklist is hidden and the error notice shows.
 
 ## Data sources (free, no API keys)
 
