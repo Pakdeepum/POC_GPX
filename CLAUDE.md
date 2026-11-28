@@ -89,6 +89,11 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Areas wider than 40 km get no buildings (the UI shows a notice). At that scale only very large buildings would remain.
   - The route, roads and water win: buildings are cleared from their footprints (and stop 0.02 mm short of the route ribbon, so no micron-thin terrain sheet is left between them). Priority is route > roads > water > buildings > other terrain color parts > terrain.
   - If Overpass fails during generation, generation fails with `BUILDINGS_UNAVAILABLE` (502).
+- **Landmark models:** a library of user-uploaded 3D models (menu "Landmark models"), each tied to one OSM building. Printing them in place of the building comes in D7.2.
+  - Upload: STL (binary or ASCII), Z up, at most 30 MB and 500k triangles. The units do not matter (the print size is fixed). It must be a closed solid (manifold); a broken mesh is rejected with the reason, and no repair is tried.
+  - Each model has a name, an optional Wikidata QID, the osmId of the building it replaces, that building's center point, and a rotation (whole degrees clockwise seen from above; at 0 the model's +Y side faces north).
+  - The page searches a place by name or QID (Wikidata) and flies the map there, loads the OSM buildings about 150 m around the map center (Overpass, cached 30 days), and the user clicks the building. The model outline is drawn over it so the rotation can be matched by eye.
+  - Stored in `db/landmark-models.json` and `storage/landmark-models/<uuid>.stl`. The file of a replaced or deleted model is removed.
 - **Roads:** OSM roads from Overpass, printed as a color inlay 1 mm thick, recessed 0.1 mm (see surface levels). Not drawn on the map.
   - On/off is a per-project setting, off by default (older projects read as off). While on, the road filament counts toward the color limit.
   - Major classes: `motorway`, `trunk`, `primary`, `secondary`, `tertiary`; `_link` roads are left out. Areas wider than 40 km keep only motorway, trunk and primary.
@@ -147,7 +152,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 | Elevation | AWS Terrain Tiles (Terrarium PNG) | Decode `(R*256 + G + B/256) - 32768`. Oceans contain bathymetry, so clamp water. Attribution required. |
 | Land cover | ESA WorldCover 10 m v200 (COG on public S3) | CC-BY 4.0, attribution required. Read with HTTP range requests, cached per block. |
 | Buildings, roads, waterways and water areas | Overpass API (OpenStreetMap), `overpass-api.de` | ODbL, attribution required on the map and in the files. Public server: one request at a time, cache 30 days. It can queue a request for 30–45 s. |
-| Landmark fame | Wikidata API (`wbgetentities`, sitelinks) | CC0, no attribution required. One request at a time (50 ids each), cache 30 days, generic User-Agent. |
+| Landmark fame and place search | Wikidata API (`wbgetentities` sitelinks, labels and coordinates; `wbsearchentities`) | CC0, no attribution required. One request at a time (50 ids each), sitelinks cached 30 days (the place search is not cached), generic User-Agent. |
 
 ## UI language
 
