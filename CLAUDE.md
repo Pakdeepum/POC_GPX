@@ -74,7 +74,10 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - The map and the model use the same printable layer file, so the map shows exactly the buildings that print. While buildings are on, the map style's own buildings are hidden.
   - On/off is a per-project setting, off for new projects (older projects read as on). While on, the building filament counts toward the color limit.
   - **Mode**, a per-project setting: `landmarks` for new projects, `cityBlocks` for older ones (read as such). The layer depends on it, so the map shows the mode that prints.
-    - City blocks: every printable building, as below (D6 will merge them into blocks).
+    - City blocks: buildings less than 0.8 mm apart merge into blocks. Blocks are split by the roads (always, even with roads off), OSM rivers and water areas, and kept 0.4 mm from the route.
+      - A piece under 0.8 mm wide or 1 mm² is enlarged to 0.82 mm and 1.05 mm² when it is at least 0.4 mm wide and 0.16 mm²; smaller pieces are dropped. Overpass downloads every building at least 0.4 mm wide (both modes share that download).
+      - Block height: the area-weighted median of its buildings. A building at least max(1.5 × that, that + 6 m) tall stands on the block as a tower.
+      - On the model, a block whose ground varies by more than 0.4 mm is split into 4 mm terrace tiles, so its roof steps down the slope. Tile slivers join a neighbor tile.
     - Landmarks: at most 50 of the most prominent buildings, each stretched across its short side to at least 2 mm (at most 3×; wider ones stay as they are), placed clear of the route (+0.4 mm), the roads (while on), OSM rivers and water areas, the frame edge and each other (0.8 mm).
     - Score = (1 + Wikipedia language count from Wikidata) × (1 + tag bonus) × √(height × area) × utility factor: fame first, size second. Tag bonus (capped at +5): wikidata/wikipedia +3; historic, tourism (not hotels), place of worship, temple-type building, tower +2 each; mall, civic amenity or building, name +1 each. Sheds, warehouses and other utility buildings ×0.3.
     - Fame of a named place (a temple's grounds, a museum site, a POI node with `wikidata`) goes to one building in it: the one that looks most like the place (its own tag bonus), then the largest. If that building cannot be placed, the next one in the place gets the fame.
@@ -82,7 +85,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
     - Heights follow the data rule below (no landmark minimum). A landmark with an uploaded model (planned D7) will follow the model.
     - When Wikidata cannot be reached and nothing is cached, landmarks are ranked by their tags and the map shows a notice; generation goes on.
   - Height: OSM `height`, else `building:levels` × 3 m, else 6 m. The same vertical exaggeration as the terrain, clamped to 20 mm above the ground, and at least 0.4 mm above the highest ground under the footprint. Flat roofs; the bottom sits 0.6 mm below the lowest ground under the footprint.
-  - Footprints narrower than 0.8 mm or smaller than 1 mm² at print scale are dropped (smaller holes are filled). At most 5000 buildings / 60k vertices, largest first. `building=roof` (open canopies) is left out. Touching row houses are not merged.
+  - Landmarks and blocks print at least 0.8 mm wide and 1 mm² (smaller holes are filled). At most 5000 features / 60k vertices, largest first. `building=roof` (open canopies) is left out.
   - Areas wider than 40 km get no buildings (the UI shows a notice). At that scale only very large buildings would remain.
   - The route, roads and water win: buildings are cleared from their footprints (and stop 0.02 mm short of the route ribbon, so no micron-thin terrain sheet is left between them). Priority is route > roads > water > buildings > other terrain color parts > terrain.
   - If Overpass fails during generation, generation fails with `BUILDINGS_UNAVAILABLE` (502).
