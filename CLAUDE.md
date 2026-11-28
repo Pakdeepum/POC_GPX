@@ -15,6 +15,16 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 - Root `POC_GPX/` is its own git repo (remote `Pakdeepum/POC_GPX`). Its `.gitignore` excludes `MyTrophy/` and `MyTrophyService/`, so app code changes are committed only inside those two repos.
 - `Exam/` holds sample GPX files from the user for manual tests.
 
+## Plans (draft, not started)
+
+| File | Scope |
+|---|---|
+| `MyTrophy/docs/plan-shop-admin.md` | Frontend: shop and admin apps (monorepo), login, CMS, banners, orders and payment, packages, points, admin workshop, print queue. Written in Thai. |
+| `MyTrophyService/docs/scaling-plan.md` | Backend: scaling, and the pre-go-live plan in section 4 (hosting, generation queue, Neon, R2, Traefik, CI/CD). Section 4.18 maps the shop and admin plan; 4.19 is the proposed combined order of work. |
+
+- Read both files before implementing any phase of them.
+- The two files cite each other's numbers (features, problems, phases, questions, sections). Never renumber; add new items at the end.
+
 ## Requirements
 
 1. Upload a `.gpx` file and show the route on a map.
