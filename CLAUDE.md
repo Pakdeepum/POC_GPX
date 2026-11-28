@@ -90,12 +90,13 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - The route, roads and water win: buildings are cleared from their footprints (and stop 0.02 mm short of the route ribbon, so no micron-thin terrain sheet is left between them). Priority is route > roads > water > buildings > other terrain color parts > terrain.
   - If Overpass fails during generation, generation fails with `BUILDINGS_UNAVAILABLE` (502).
 - **Landmark models:** a library of user-uploaded 3D models (menu "Landmark models"), each tied to one OSM building. While buildings are on, a model whose point is inside the outline prints in place of its building, in both modes, in the building filament (the same part).
-  - Upload: STL (binary or ASCII), Z up, at most 30 MB and 500k triangles. The units do not matter (the print size is fixed). It must be a closed solid (manifold); a broken mesh is rejected with the reason, and no repair is tried.
+  - Upload: STL (binary or ASCII), Z up, at most 30 MB and 500k triangles. The units do not matter (the print size is fixed). It must be a closed solid (manifold); a mesh with holes or crossing surfaces is rejected with the reason, and no repair is tried.
+  - Shells: model files often hold several shells that overlap (a spire standing into a roof) or one whose faces point inward (read as a hole, so what stands on it floats). Each shell is turned outward and all are joined into one solid, also for models uploaded before. A piece that still does not reach the model's bottom would print in the air: the upload is rejected (`floatingParts`), and such pieces of older uploads are left out of the print.
   - Each model has a name, an optional Wikidata QID, the osmId of the building it replaces, that building's center point, and a rotation (whole degrees clockwise seen from above; at 0 the model's +Y side faces north).
   - The page searches a place by name or QID (Wikidata) and flies the map there, loads the OSM buildings about 150 m around the map center (Overpass, cached 30 days), and the user clicks the building. The model outline is drawn over it so the rotation can be matched by eye.
   - Stored in `db/landmark-models.json` and `storage/landmark-models/<uuid>.stl`. The file of a replaced or deleted model is removed.
-  - Size: the longest side of the model's XY box is 8 / 10 / 12 mm at 100 / 150 / 200 mm, scaled the same on every axis, so the height follows the model (no terrain exaggeration). A model taller than 20 mm is scaled down as a whole.
-  - Thin parts: the model is sliced every 0.2 mm; parts of a slice narrower than 0.8 mm are grown to 0.8–1.2 mm. Thick parts keep the model's surface. Overhangs are left to the slicer.
+  - Size: the longest side of the model's XY box is 12 / 15 / 18 mm at 100 / 150 / 200 mm, scaled the same on every axis, so the height follows the model (no terrain exaggeration). A model taller than 20 mm is scaled down as a whole.
+  - Thin parts: the model is sliced every 0.2 mm; parts of a slice narrower than 0.5 mm (a bit more than one 0.4 mm nozzle line) are grown to 0.5–0.75 mm. Thick parts keep the model's surface. Overhangs are left to the slicer.
   - Placement: centered on its point and turned by its rotation. It stays 0.4 mm from the route: when it hits, it is nudged (rings up to its own size), else the part over the route is cut off. The same at the frame edge and against an older model (0.4 mm apart). At most 20 models per area, oldest first.
   - The building it replaces (its osmId, else the building that holds the point) is left out. In landmarks mode the named place it stands in (and places with its QID) go with it, so no other building of the same grounds inherits the fame. Models do not count toward the 50 landmarks.
   - Priority: route > model > roads > water > buildings. Roads and water give way to the model; other buildings stay 0.4 mm clear of it.
@@ -136,6 +137,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Auto mode also keeps 3 m of data noise at or below 0.8 mm on the print (never below 1×). This binds only in small flat areas, for example 4.3× instead of 10× for the Chiang Mai moat (1.6 km at 100 mm). Manual mode has no such cap.
 - **Terrain smoothing:** the elevation data has about 30 m of detail and a few meters of noise, so small areas printed waves. Heights are smoothed as if averaged over 60 m of ground (Gaussian).
   - The grid cell already covers part of that, so the added sigma is √(60² − cell²). Grids with cells of 60 m or more (areas wider than about 15 km at 100 mm or 22 km at 150 mm) are not changed.
+  - Flat areas print with a high exaggeration, which turns the noise into waves (buildings and trees count as ground in the data, for example in Bangkok). Above 4× the footprint grows in proportion: 60 m × exaggeration / 4, at most 150 m (at 10×). The exaggeration is the one the heights get after the 60 m pass. Bangkok 9.6 km at 200 mm: relief 9.8 → 5.4 mm, and 16 % fewer triangles.
   - Always on, in auto and manual mode. No project setting.
   - The goal is fewer waves, not a flat plate: gentle real relief stays.
   - Sea nodes (height 0) stay at 0, and the coast is not pulled down toward the sea.
@@ -146,7 +148,8 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - The UI offers only the 3MF and the ZIP. The per-part STLs are stored for the preview.
   - The "outdated" check (config hash) counts the material, the filament of every printed slot (id, hex and name), and the buildings and roads toggles. The building and road filaments count only while those are on. The base filament and the color limit do not count.
   - The 3MF description and an `ATTRIBUTION.txt` in the ZIP name the data sources: ESA WorldCover always (every model reads it), OSM ODbL only when the model prints OSM data (a buildings or roads part, or any OSM waterway or water area).
-- **Generation:** synchronous request (up to about 60 s). No auth for the POC.
+- **Generation:** synchronous request (up to 300 s; a dense city at 200 mm takes about a minute of mesh work). No auth for the POC.
+  - Triangles: a model over 1.5M is still made and shows a notice (large file, slow slicer); over 2M it fails with `TOO_MANY_TRIANGLES` (422) and a message with what to change (smaller area, roads off, landmarks mode, lower exaggeration).
   - While it runs, the UI shows a checklist under the button: load map data, load buildings, load roads and rivers (only rivers while roads are off), build the file. Each row is waiting, running, done or failed. Rows of a feature that is off are hidden.
   - The frontend polls `GET /api/projects/:id/models/progress` every second while the request is pending. The state lives in the gateway's memory, so only gateway-level steps show: all mesh work is in "build the file".
   - When generation fails, the checklist is hidden and the error notice shows.
