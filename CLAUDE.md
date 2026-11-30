@@ -185,6 +185,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Older models keep their downloads: the 3MF with the base as a second, uncolored object 10 mm beside the piece, and the ZIP.
   - The nameplate has its own downloads in the nameplate section: a 3MF with the plate and the letters as two colored parts, and an STL with both parts. They follow the saved text and need no model.
   - The per-part STLs are stored for the preview. The ZIP with the nameplate, the GLB and the nameplate files are built at the first download and cached.
+  - Download names: `mytrophy-<project name>` plus the suffix (for example `-base.3mf`, `-stl.zip`), also for the STLs inside the ZIP. The name loses its spaces and the characters a file name cannot hold; Thai stays. A project name that leaves nothing gives `mytrophy-<id8>`.
   - The "outdated" check (config hash) counts the material, the filament of every printed slot (id, hex and name), and the buildings and roads toggles. The building and road filaments count only while those are on. The base filament and the color limit do not count.
   - The 3MF description and an `ATTRIBUTION.txt` in the ZIP name the data sources: ESA WorldCover always (every model reads it), OSM ODbL only when the model prints OSM data (a buildings or roads part, or any OSM waterway or water area).
 - **Generation:** synchronous request (up to 300 s; a dense city at 200 mm takes about a minute of mesh work). No auth for the POC.
