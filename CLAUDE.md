@@ -21,7 +21,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 |---|---|---|
 | `MyTrophy/docs/plan-shop-admin.md` | Draft, not started | Frontend: shop and admin apps (monorepo), login, CMS, banners, orders and payment, packages, points, admin workshop, print queue. Written in Thai. |
 | `MyTrophyService/docs/scaling-plan.md` | Draft, not started | Backend: scaling, and the pre-go-live plan in section 4 (hosting, generation queue, Neon, R2, Traefik, CI/CD). Section 4.18 maps the shop and admin plan; 4.19 is the proposed combined order of work. |
-| `MyTrophyService/docs/plan-nameplate.md` | In progress (N1–N3 done; the font test print is pending) | Both repos: a separate two-color nameplate with the user's text, glued onto the base rim; wider rim; new downloads (body and base 3MF, body STL, plate files, GLB for Blender). Phases N1–N7, all questions answered. |
+| `MyTrophyService/docs/plan-nameplate.md` | In progress (N1–N4 done; the font test print is pending) | Both repos: a separate two-color nameplate with the user's text, glued onto the base rim; wider rim; new downloads (body and base 3MF, body STL, plate files, GLB for Blender). Phases N1–N7, all questions answered. |
 
 - Read the shop and scaling files before implementing any phase of them.
 - The shop and scaling files cite each other's numbers (features, problems, phases, questions, sections). Never renumber; add new items at the end. The nameplate plan follows the same rule.
