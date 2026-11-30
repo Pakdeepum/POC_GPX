@@ -21,7 +21,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 |---|---|---|
 | `MyTrophy/docs/plan-shop-admin.md` | Draft, not started | Frontend: shop and admin apps (monorepo), login, CMS, banners, orders and payment, packages, points, admin workshop, print queue. Written in Thai. |
 | `MyTrophyService/docs/scaling-plan.md` | Draft, not started | Backend: scaling, and the pre-go-live plan in section 4 (hosting, generation queue, Neon, R2, Traefik, CI/CD). Section 4.18 maps the shop and admin plan; 4.19 is the proposed combined order of work. |
-| `MyTrophyService/docs/plan-nameplate.md` | In progress (N1–N5 done; the font test print is pending) | Both repos: a separate two-color nameplate with the user's text, glued onto the base rim; wider rim; new downloads (body and base 3MF, body STL, plate files, GLB for Blender). Phases N1–N7, all questions answered. |
+| `MyTrophyService/docs/plan-nameplate.md` | Done (N1–N7); the font test print and the checks in Blender and a slicer are pending | Both repos: a separate two-color nameplate with the user's text, glued onto the base rim; wider rim; new downloads (body and base 3MF, body STL, plate files, GLB for Blender). Phases N1–N7, all questions answered. |
 
 - Read the shop and scaling files before implementing any phase of them.
 - The shop and scaling files cite each other's numbers (features, problems, phases, questions, sections). Never renumber; add new items at the end. The nameplate plan follows the same rule.
@@ -38,6 +38,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 8. Database: JSON files in a `db` folder for now. PostgreSQL later.
 9. Build screens so the core functions work end to end first. UI polish comes later.
 10. Show real buildings on the map and add them to the 3D file.
+11. A separate nameplate with the user's text (plate in one color, raised letters in another), glued onto the base rim.
 
 ## Product decisions
 
@@ -46,7 +47,22 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Rim width: 8 / 14.5 / 14.5 mm at 100 / 150 / 200 mm (was 6 / 8 / 10). Wide enough for the nameplate on its flat top: 1 line of text at 100 mm, 2 lines at 150 and 200 mm (see `MyTrophyService/docs/plan-nameplate.md`). A square tray is 116.6 / 179.6 / 229.6 mm wide; the widest is the pentagon at 200 mm (234.8 mm), still within a 256 mm plate.
   - Floor 6.4 mm, total height 10.4 mm.
   - "My Trophy" is engraved 1 mm deep in the pocket floor (hidden under the terrain piece). Cap height 6 % of the size; hand-made single-stroke letters, no font package.
-  - No color. Every model's 3MF and ZIP carry the base for its shape and size. `npm run build:bases` also writes all 15 as standalone STLs to `MyTrophyService/storage/bases/` (not committed; the same bytes as a model's `base.stl`).
+  - No color. Every model has the base for its shape and size: its own 3MF (from the nameplate work on; before, a second object in the model 3MF) and an STL in the ZIP. `npm run build:bases` also writes all 15 as standalone STLs to `MyTrophyService/storage/bases/` (not committed; the same bytes as a model's `base.stl`).
+- **Nameplate:** a separate plate with the user's text, printed apart and glued by hand onto the flat top of the base rim. Bases stay generic, so they can be printed in stock.
+  - Plate 1.6 mm thick in one filament, letters raised 0.6 mm in another (slots `plate` and `plateText`; default Black plate with White letters, PLA Jade White). The two slots never count toward the color limit or the "outdated" check: the plate is built apart from the model, so editing it never makes a model outdated.
+  - Lines: 1 at 100 mm, 2 at 150 and 200 mm (line 1 is the inner one, next to the terrain). English letters (mixed case), digits, space and `. , : - / & ' ! ( ) #` only.
+  - Font: hand-made single-stroke monospace, no font package. Stroke 0.8 mm at every size, at least 0.5 mm between strokes, 4 mm per character, caps 3.9 mm. Sans-serif: double-story a; I a plain bar, l with a tail, 1 with a flag.
+  - Place: on polygons, the front (south) edge of the rim, a band ending on the corner bisectors. On circle and ellipse, a full ring: letter tops toward the center, the text centered at 6 o'clock and read left to right from the front. The plate keeps 0.2 mm from both edges of the rim's flat top.
+  - Fixed character limits per line (one empty cell where a ring's ends meet, 0.5 mm from the polygon corners):
+
+    | Size | Pentagon | Square | Hexagon | Circle | Ellipse |
+    |---|---|---|---|---|---|
+    | 100 | 15 | 25 | 12 | 80 | 70 |
+    | 150 (line 1 / 2) | 23 / 25 | 37 / 41 | 18 / 20 | 119 / 129 | 105 / 115 |
+    | 200 (line 1 / 2) | 31 / 33 | 50 / 53 | 25 / 27 | 158 / 168 | 139 / 149 |
+
+  - Text over the limit or with another character is rejected (`INVALID_PLATE_TEXT`, 400). A shape or size change keeps the text even when it no longer fits; the UI marks it and hides the plate buttons until it is edited. New projects start with no text; no text means no plate.
+  - A glyph test print (`npm run build:glyph-sheet`) checks that the letters read well. Pending.
 - **Sizes:** user picks 100, 150 or 200 mm (widest dimension). 50 mm was dropped: too small for the terrain detail. 200 mm uses 0.67 mm grid cells (the 300 cells per side cap).
 - **Frame:** cut outline only, no raised rim. The base acts as the frame.
 - **Shape defaults:** pentagon point-up, hexagon flat-top, ellipse 4:3.
@@ -55,15 +71,16 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Glue the terrain magnets all the same way up and the base magnets the opposite way, so they attract.
 - **Terrain thickness:** at least 7.4 mm under the lowest point: a 5.2 mm hole, a 1 mm roof over it, and the deepest cut from the top: a 1 mm water cap recessed 0.2 mm. Projects stored with a smaller value read as 7.4.
 - **Colors are filaments:** no free RGB. Every color slot picks a filament from a catalog of market filaments (Bambu Lab PLA Basic and PETG HF for now).
-  - Slots: the 6 terrain types, route, buildings, roads, base.
+  - Slots: the 6 terrain types, route, buildings, roads, base, plate, plate text.
   - One material per project (`pla` or `petg`), because PLA and PETG bond poorly. A material change moves every slot to the same color name in the new material, else the nearest color.
   - Catalog: committed seed `MyTrophyService/seed/filaments.json`, merged into `db/filaments.json` on start (a seed entry replaces a stored entry with the same id). A filament that is no longer sold stays usable by the projects that already have it.
   - Defaults (PLA): Beige land, Blue water, Red route, Light Gray buildings and roads, Black base. PETG: Cream land, Blue water, Red route, Gray buildings and roads, Black base. A new project prints 3 filaments; buildings and roads share a 4th, so turning both on stays within 4.
 - **Color limit:** 4 or 7 distinct filaments over the whole print, a per-project setting (default 4). Most printers take 4 filaments; 7 is for testing.
-  - Counted: all 6 terrain slots (even when a type is not in the area), the route, and buildings and roads while they are on. The base is printed separately and never counts.
+  - Counted: all 6 terrain slots (even when a type is not in the area), the route, and buildings and roads while they are on. The base and the nameplate are printed separately and never count.
   - Slots that share a filament print as one part. In the 3MF the part is named after all its members, for example `Green + Urban - Bambu Lab PLA Basic Beige (10201)`.
   - A change that puts the project further over its limit is rejected with `TOO_MANY_COLORS` (400). Generation over the limit fails the same way.
-- **Base color:** the filament of the separately printed base. Used in the 3D preview only.
+- **Base color:** the filament of the separately printed base. Used in the 3D preview and the GLB only.
+- **Nameplate colors:** the filaments of the plate and its letters. Used in the nameplate 3MF (part colors and names), the 3D preview and the GLB.
 - **Terrain types (6), from ESA WorldCover:** `terrain` (default: bare ground and every class not listed), `water` (80), `forest` (10 trees, 95 mangroves), `green` (20, 30, 40, 90, 100: shrubs, grass, crops, wetland, moss), `urban` (50), `snow` (70). They work for GPX files from abroad too.
   - Cells without WorldCover data (open sea, missing tile) are water at or below sea level, else terrain.
   - Tie-break priority: water > snow > urban > forest > green > terrain.
@@ -158,11 +175,16 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Always on, in auto and manual mode. No project setting.
   - The goal is fewer waves, not a flat plate: gentle real relief stays.
   - Sea nodes (height 0) stay at 0, and the coast is not pulled down toward the sea.
-- **3D preview:** each part uses the color stored with the model (its filament's hex), and the piece sits in the real base tray in the base color. Models from before P6 sit on a preview-only plinth.
-- **Output:** 3MF with one part per filament, plus a ZIP of binary STL files (one per filament). Both also carry the base, kept separate so it can be printed on its own.
-  - The 3MF holds one parent object made of the parts, so a slicer loads one object with aligned parts. Each part has a display color and a name with the full filament label, so the user knows which spool to load.
-  - The base is a second object in the 3MF, its own build item with no color, placed 10 mm beside the terrain piece. In the ZIP it is `…-base.stl`. At 150 and 200 mm the two do not fit one 256 mm plate together; the slicer arranges them or they go on two plates.
-  - The UI offers only the 3MF and the ZIP. The per-part STLs are stored for the preview.
+- **3D preview:** each part uses the color stored with the model (its filament's hex), and the piece sits in the real base tray in the base color. The nameplate of the saved text sits on the rim in its colors (when the model has the project's shape and size). Models from before P6 sit on a preview-only plinth.
+- **Output:** downloads of a model (models from the nameplate work on):
+  - Piece 3MF: one part per filament, no base. It holds one parent object made of the parts, so a slicer loads one object with aligned parts. Each part has a display color and a name with the full filament label, so the user knows which spool to load.
+  - Piece STL: every part in one binary STL, each part its own shell, no base, no color (STL has no color a slicer reads). A slicer splits it into its connected pieces.
+  - Base 3MF: the base alone, no color.
+  - ZIP: one binary STL per filament, the base STL and `ATTRIBUTION.txt`, plus `…-plate.stl` and `…-plate-text.stl` when the project has text that fits.
+  - GLB (glTF binary) for CG in Blender: the base, the piece on its pocket floor and the nameplate on the rim, each in its filament color, at real size (meters, Y up).
+  - Older models keep their downloads: the 3MF with the base as a second, uncolored object 10 mm beside the piece, and the ZIP.
+  - The nameplate has its own downloads in the nameplate section: a 3MF with the plate and the letters as two colored parts, and an STL with both parts. They follow the saved text and need no model.
+  - The per-part STLs are stored for the preview. The ZIP with the nameplate, the GLB and the nameplate files are built at the first download and cached.
   - The "outdated" check (config hash) counts the material, the filament of every printed slot (id, hex and name), and the buildings and roads toggles. The building and road filaments count only while those are on. The base filament and the color limit do not count.
   - The 3MF description and an `ATTRIBUTION.txt` in the ZIP name the data sources: ESA WorldCover always (every model reads it), OSM ODbL only when the model prints OSM data (a buildings or roads part, or any OSM waterway or water area).
 - **Generation:** synchronous request (up to 300 s; a dense city at 200 mm takes about a minute of mesh work). No auth for the POC.
