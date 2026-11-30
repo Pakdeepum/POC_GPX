@@ -15,15 +15,16 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 - Root `POC_GPX/` is its own git repo (remote `Pakdeepum/POC_GPX`). Its `.gitignore` excludes `MyTrophy/` and `MyTrophyService/`, so app code changes are committed only inside those two repos.
 - `Exam/` holds sample GPX files from the user for manual tests.
 
-## Plans (draft, not started)
+## Plans
 
-| File | Scope |
-|---|---|
-| `MyTrophy/docs/plan-shop-admin.md` | Frontend: shop and admin apps (monorepo), login, CMS, banners, orders and payment, packages, points, admin workshop, print queue. Written in Thai. |
-| `MyTrophyService/docs/scaling-plan.md` | Backend: scaling, and the pre-go-live plan in section 4 (hosting, generation queue, Neon, R2, Traefik, CI/CD). Section 4.18 maps the shop and admin plan; 4.19 is the proposed combined order of work. |
+| File | Status | Scope |
+|---|---|---|
+| `MyTrophy/docs/plan-shop-admin.md` | Draft, not started | Frontend: shop and admin apps (monorepo), login, CMS, banners, orders and payment, packages, points, admin workshop, print queue. Written in Thai. |
+| `MyTrophyService/docs/scaling-plan.md` | Draft, not started | Backend: scaling, and the pre-go-live plan in section 4 (hosting, generation queue, Neon, R2, Traefik, CI/CD). Section 4.18 maps the shop and admin plan; 4.19 is the proposed combined order of work. |
+| `MyTrophyService/docs/plan-nameplate.md` | In progress (N1 done) | Both repos: a separate two-color nameplate with the user's text, glued onto the base rim; wider rim; new downloads (body and base 3MF, body STL, plate files, GLB for Blender). Phases N1–N7, all questions answered. |
 
-- Read both files before implementing any phase of them.
-- The two files cite each other's numbers (features, problems, phases, questions, sections). Never renumber; add new items at the end.
+- Read the shop and scaling files before implementing any phase of them.
+- The shop and scaling files cite each other's numbers (features, problems, phases, questions, sections). Never renumber; add new items at the end. The nameplate plan follows the same rule.
 
 ## Requirements
 
@@ -42,7 +43,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 
 - **Base:** a tray with a rim, one per frame shape and size (15 in all). The terrain piece sits down in its pocket, and the rim acts as the frame.
   - Pocket: the cut outline grown by 0.3 mm per side, 4 mm deep, with a 0.6 mm × 45° lead-in at the top. The terrain edge stands at least 3.2 mm above the rim.
-  - Rim width: 6 / 8 / 10 mm at 100 / 150 / 200 mm (wide enough for user text on the rim in a later phase).
+  - Rim width: 8 / 14.5 / 14.5 mm at 100 / 150 / 200 mm (was 6 / 8 / 10). Wide enough for the nameplate on its flat top: 1 line of text at 100 mm, 2 lines at 150 and 200 mm (see `MyTrophyService/docs/plan-nameplate.md`). A square tray is 116.6 / 179.6 / 229.6 mm wide; the widest is the pentagon at 200 mm (234.8 mm), still within a 256 mm plate.
   - Floor 6.4 mm, total height 10.4 mm.
   - "My Trophy" is engraved 1 mm deep in the pocket floor (hidden under the terrain piece). Cap height 6 % of the size; hand-made single-stroke letters, no font package.
   - No color. Every model's 3MF and ZIP carry the base for its shape and size. `npm run build:bases` also writes all 15 as standalone STLs to `MyTrophyService/storage/bases/` (not committed; the same bytes as a model's `base.stl`).
