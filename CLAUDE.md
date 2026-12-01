@@ -20,7 +20,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 | File | Status | Scope |
 |---|---|---|
 | `MyTrophy/docs/plan-shop-admin.md` | Draft, not started | Frontend: shop and admin apps (monorepo), login, CMS, banners, orders and payment, packages, points, admin workshop, print queue. Written in Thai. |
-| `MyTrophyService/docs/scaling-plan.md` | Draft, not started | Backend: scaling, and the pre-go-live plan in section 4 (hosting, generation queue, Neon, R2, Traefik, CI/CD). Section 4.18 maps the shop and admin plan; 4.19 is the proposed combined order of work. |
+| `MyTrophyService/docs/scaling-plan.md` | Draft. The data move to Neon and R2 (part of 4.5 and 4.6) is done (2026-12-01, `MyTrophyService/docs/database-spec.md`); the rest is not started. | Backend: scaling, and the pre-go-live plan in section 4 (hosting, generation queue, Neon, R2, Traefik, CI/CD). Section 4.18 maps the shop and admin plan; 4.19 is the proposed combined order of work. |
 | `MyTrophyService/docs/plan-nameplate.md` | Done (N1–N7); the font test print and the checks in Blender and a slicer are pending | Both repos: a separate two-color nameplate with the user's text, glued onto the base rim; wider rim; new downloads (body and base 3MF, body STL, plate files, GLB for Blender). Phases N1–N7, all questions answered. |
 
 - Read the shop and scaling files before implementing any phase of them.
@@ -35,7 +35,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 5. A print has at most 4 or 7 colors (a per-project setting). Terrain types, route, buildings and roads all count. The base color does not.
 6. Generate the terrain piece, with magnet holes to assemble onto the base. The base is generated as a separate part.
 7. Frontend: Next.js. Backend: NestJS microservices.
-8. Database: JSON files in a `db` folder for now. PostgreSQL later.
+8. Database: Neon PostgreSQL, files in Cloudflare R2 (JSON files in a `db` folder until 2026-12-01). Schema, naming rules and R2 folders: `MyTrophyService/docs/database-spec.md`.
 9. Build screens so the core functions work end to end first. UI polish comes later.
 10. Show real buildings on the map and add them to the 3D file.
 11. A separate nameplate with the user's text (plate in one color, raised letters in another), glued onto the base rim.
@@ -73,7 +73,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 - **Colors are filaments:** no free RGB. Every color slot picks a filament from a catalog of market filaments (Bambu Lab PLA Basic and PETG HF for now).
   - Slots: the 6 terrain types, route, buildings, roads, base, plate, plate text.
   - One material per project (`pla` or `petg`), because PLA and PETG bond poorly. A material change moves every slot to the same color name in the new material, else the nearest color.
-  - Catalog: committed seed `MyTrophyService/seed/filaments.json`, merged into `db/filaments.json` on start (a seed entry replaces a stored entry with the same id). A filament that is no longer sold stays usable by the projects that already have it.
+  - Catalog: committed seed `MyTrophyService/seed/filaments.json`, merged into the `mst_filament` table on start (a seed entry replaces the stored filament with the same id, kept as its `code`; the picker follows the seed order). A filament that is no longer sold stays usable by the projects that already have it.
   - Defaults (PLA): Beige land, Blue water, Red route, Light Gray buildings and roads, Black base. PETG: Cream land, Blue water, Red route, Gray buildings and roads, Black base. A new project prints 3 filaments; buildings and roads share a 4th, so turning both on stays within 4.
 - **Color limit:** 4 or 7 distinct filaments over the whole print, a per-project setting (default 4). Most printers take 4 filaments; 7 is for testing.
   - Counted: all 6 terrain slots (even when a type is not in the area), the route, and buildings and roads while they are on. The base and the nameplate are printed separately and never count.
@@ -128,7 +128,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - Shells: model files often hold several shells that overlap (a spire standing into a roof) or one whose faces point inward (read as a hole, so what stands on it floats). Each shell is turned outward and all are joined into one solid, also for models uploaded before. A piece that still does not reach the model's bottom would print in the air: the upload is rejected (`floatingParts`), and such pieces of older uploads are left out of the print.
   - Each model has a name, an optional Wikidata QID, the osmId of the building it replaces, that building's center point, and a rotation (whole degrees clockwise seen from above; at 0 the model's +Y side faces north).
   - The page searches a place by name or QID (Wikidata) and flies the map there, loads the OSM buildings about 150 m around the map center (Overpass, cached 30 days), and the user clicks the building. The model outline is drawn over it so the rotation can be matched by eye.
-  - Stored in `db/landmark-models.json` and `storage/landmark-models/<uuid>.stl`. The file of a replaced or deleted model is removed.
+  - Stored in the `mst_landmark_model` table and in R2 as `Base/landmark-models/<uuid>.stl`. A delete is soft; the file of a replaced or deleted model is removed.
   - Size: the longest side of the model's XY box is 12 / 15 / 18 mm at 100 / 150 / 200 mm with the 0.4 mm nozzle, 10.4 / 13 / 15.6 mm with the 0.2 mm nozzle, scaled the same on every axis, so the height follows the model (no terrain exaggeration). A model taller than 20 mm is scaled down as a whole.
   - Thin parts: the model is sliced every 0.2 mm; parts of a slice narrower than the nozzle minimum (0.9 / 0.5 mm) are grown to 1–1.5 × it. Thick parts keep the model's surface. Overhangs are left to the slicer. The Grand Palace (thin spires) grows 36 % in volume with the 0.4 mm nozzle at 18 mm, 12 % with the 0.2 mm nozzle at 15.6 mm; Golden Mountain about 1 %.
   - Placement: centered on its point and turned by its rotation. It stays 0.4 mm from the route: when it hits, it is nudged (rings up to its own size), else the part over the route is cut off. The same at the frame edge and against an older model (0.4 mm apart). At most 20 models per area, oldest first.
@@ -183,6 +183,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
   - ZIP: one binary STL per filament, the base STL and `ATTRIBUTION.txt`, plus `…-plate.stl` and `…-plate-text.stl` when the project has text that fits.
   - GLB (glTF binary) for CG in Blender: the base, the piece on its pocket floor and the nameplate on the rim, each in its filament color, at real size (meters, Y up).
   - Older models keep their downloads: the 3MF with the base as a second, uncolored object 10 mm beside the piece, and the ZIP.
+  - Model files are in R2. When a new model of a project is saved, the files of its older models move from `Model/Current/` to `Model/History/` and still download. A job will delete them after 15 days (scaling-plan 4.8, not built yet). A model without files is `expired`: its downloads answer 410 `MODEL_EXPIRED`, and the UI shows a notice instead of the preview and the downloads.
   - The nameplate has its own downloads in the nameplate section: a 3MF with the plate and the letters as two colored parts, and an STL with both parts. They follow the saved text and need no model.
   - The per-part STLs are stored for the preview. The ZIP with the nameplate, the GLB and the nameplate files are built at the first download and cached.
   - Download names: `mytrophy-<project name>` plus the suffix (for example `-base.3mf`, `-stl.zip`), also for the STLs inside the ZIP. The name loses its spaces and the characters a file name cannot hold; Thai stays. A project name that leaves nothing gives `mytrophy-<id8>`.
@@ -207,8 +208,8 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 ## UI language
 
 - Two languages: Thai (`th`) and English (`en`).
-- All UI wording lives in the database as JSON keys: `db/wordings.json`, shape `{ "<key>": { "th": "...", "en": "..." } }`.
-- New keys go in the committed seed `MyTrophyService/seed/wordings.json`. project-service merges missing keys into `db/wordings.json` on start and never overwrites existing values.
+- All UI wording lives in the database: the `form_wording` table, one row per key with its Thai and English text. The API sends it as `{ "<key>": { "th": "...", "en": "..." } }`.
+- New keys go in the committed seed `MyTrophyService/seed/wordings.json`. project-service merges missing keys into `form_wording` on start and never overwrites existing values.
 - `project-service` owns wordings. The frontend loads them through `GET /api/wordings`.
 - Default language is Thai. The user's choice is saved in the browser (`localStorage`).
 - If wordings fail to load, the frontend shows one hard-coded bilingual message with a retry button. This is the only hard-coded UI text.
@@ -242,6 +243,8 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 - `@types/multer`
 - `fast-xml-parser`, `pngjs` (typed by a local `pngjs.d.ts`, not `@types/pngjs`), `geotiff`
 - `manifold-3d`, `fflate`
+- `pg`, `@types/pg`, `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner` (Neon and R2, approved 2026-11-30)
+- `typeorm`, `@nestjs/typeorm` (entities for Neon, approved 2026-11-30)
 
 Use built-in `fetch` (no axios) and `crypto.randomUUID()` (no uuid).
 
