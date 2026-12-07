@@ -172,6 +172,7 @@ Each folder has its own `CLAUDE.md`. Each backend service has one too, under `My
 - **Terrain smoothing:** the elevation data has about 30 m of detail and a few meters of noise, so small areas printed waves. Heights are smoothed as if averaged over 60 m of ground (Gaussian).
   - The grid cell already covers part of that, so the added sigma is √(60² − cell²). Grids with cells of 60 m or more (areas wider than about 15 km at 100 mm or 22 km at 150 mm) are not changed.
   - Flat areas print with a high exaggeration, which turns the noise into waves (buildings and trees count as ground in the data, for example in Bangkok). Above 4× the footprint grows in proportion: 60 m × exaggeration / 4, at most 150 m (at 10×). The exaggeration is the one the heights get after the 60 m pass. Bangkok 9.6 km at 200 mm: relief 9.8 → 5.4 mm, and 16 % fewer triangles.
+  - Steep terrain at a low exaggeration needs no smoothing: the noise is too low to see, and smoothing only blunts the ridges. The footprint applies in full only when 3 m of noise would print at least 0.4 mm high; below that it shrinks in proportion. Phu Soi Dao (8.8 km at 100 mm, 1.1×, 0.04 mm of noise) is not smoothed; the Chiang Mai moat and Bangkok are unchanged.
   - Always on, in auto and manual mode. No project setting.
   - The goal is fewer waves, not a flat plate: gentle real relief stays.
   - Sea nodes (height 0) stay at 0, and the coast is not pulled down toward the sea.
